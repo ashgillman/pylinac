@@ -244,3 +244,4 @@ $RECYCLE.BIN/
 *.lnk
 
 tests_basic/test_files
+/.agent-shell/
