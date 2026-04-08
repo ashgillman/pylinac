@@ -367,6 +367,10 @@ def _configure_interactive_args(args: argparse.Namespace) -> None:
     if args.origin_slice is None:
         origin_slice = _prompt("Origin slice (blank for auto)", default="")
         args.origin_slice = int(origin_slice) if origin_slice else None
+    if args.phantom_roll is None:
+        phantom_roll = _prompt("Phantom roll (blank for auto)", default="")
+        args.phantom_roll = float(phantom_roll) if phantom_roll else None
+
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pylinac")
@@ -398,6 +402,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--origin-slice",
         type=int,
         help="Override the CatPhan origin slice. Default is auto-detect.",
+    )
+    catphan.add_argument(
+        "--phantom-roll",
+        type=float,
+        help="Override the CatPhan phantom roll in degrees. Default is auto-detect.",
     )
     catphan.add_argument(
         "--min-files",
@@ -446,6 +455,7 @@ def _analyze_group(
     output_dir: Path,
     phantom_key: str,
     origin_slice: int | None,
+    phantom_roll: float | None,
     save_pdf: bool,
     save_csv: bool,
     save_json: bool,
@@ -469,7 +479,7 @@ def _analyze_group(
     logger(f"Analyzing {group.group_id}: {input_path}")
     phantom_class = PHANTOM_MODELS[phantom_key]
     catphan = phantom_class(str(input_path))
-    catphan.analyze(origin_slice=origin_slice)
+    catphan.analyze(origin_slice=origin_slice, phantom_roll=phantom_roll)
     results = catphan.results_data(as_dict=True)
 
     metadata = {
@@ -486,7 +496,9 @@ def _analyze_group(
         "phantom_model": phantom_class.__name__,
         "num_files": group.num_files,
         "requested_origin_slice": origin_slice,
+        "requested_phantom_roll": phantom_roll,
         "resolved_origin_slice": results.get("origin_slice"),
+        "resolved_phantom_roll": results.get("catphan_roll_deg"),
     }
 
     outputs = {"pdf": "", "csv": "", "json": ""}
@@ -602,6 +614,7 @@ def _run_catphan(args: argparse.Namespace) -> int:
                 output_dir=output_root,
                 phantom_key=args.phantom,
                 origin_slice=args.origin_slice,
+                phantom_roll=args.phantom_roll,
                 save_pdf=save_pdf,
                 save_csv=save_csv,
                 save_json=save_json,
@@ -613,6 +626,7 @@ def _run_catphan(args: argparse.Namespace) -> int:
             row.update(outputs)
             row["phantom_model"] = args.phantom
             row["origin_slice_requested"] = args.origin_slice
+            row["phantom_roll_requested"] = args.phantom_roll
             row["status"] = "OK"
             manifest_rows.append(row)
         except Exception as error:
@@ -620,6 +634,7 @@ def _run_catphan(args: argparse.Namespace) -> int:
             row = asdict(group)
             row["phantom_model"] = args.phantom
             row["origin_slice_requested"] = args.origin_slice
+            row["phantom_roll_requested"] = args.phantom_roll
             row["status"] = f"FAILED: {error}"
             manifest_rows.append(row)
             print(f"FAILED {group.group_id}: {error}", file=sys.stderr)
